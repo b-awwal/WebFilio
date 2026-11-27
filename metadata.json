@@ -1,0 +1,6 @@
+{
+  "name": "WebFolio",
+  "description": "Build and export a complete, case-study-driven web portfolio with guided prompts, AI draft import, image uploads, live preview mode, and standalone ZIP code export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
