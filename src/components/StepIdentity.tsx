@@ -1,15 +1,13 @@
 import React, { useRef, useState } from 'react';
-import { Sparkles, Upload, Trash2, Plus, FileCheck2, AlertCircle } from 'lucide-react';
+import { Upload, Trash2, Plus, FileCheck2, AlertCircle } from 'lucide-react';
 import { PortfolioData, PortfolioProfile } from '../types/portfolio';
 import { SAMPLE_PRESETS, createId } from '../data/presets';
 import { processDocumentUpload, processImageUpload } from '../utils/imageHelpers';
-import { postAiJson } from '../utils/aiClient';
 
 interface StepIdentityProps {
   data: PortfolioData;
   onUpdateProfile: (patch: Partial<PortfolioProfile>) => void;
   onLoadPreset: (presetId: string) => void;
-  onOpenAiImport: () => void;
   onNext: () => void;
 }
 
@@ -17,17 +15,13 @@ export const StepIdentity: React.FC<StepIdentityProps> = ({
   data,
   onUpdateProfile,
   onLoadPreset,
-  onOpenAiImport,
   onNext,
 }) => {
   const { profile } = data;
   const headshotInputRef = useRef<HTMLInputElement>(null);
   const resumeInputRef = useRef<HTMLInputElement>(null);
 
-  const [tone, setTone] = useState<'editorial' | 'technical' | 'concise'>('editorial');
-  const [polishing, setPolishing] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [aiError, setAiError] = useState<string | null>(null);
 
   const handleHeadshotSelect = async (file: File) => {
     try {
@@ -46,37 +40,6 @@ export const StepIdentity: React.FC<StepIdentityProps> = ({
       onUpdateProfile({ resumeFile: asset });
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : 'Failed to upload resume.');
-    }
-  };
-
-  const handlePolishBio = async () => {
-    if (!profile.bio.trim() && !profile.headline.trim()) {
-      setAiError('Write a rough headline or a few lines of bio first so AI can refine it.');
-      return;
-    }
-    setPolishing(true);
-    setAiError(null);
-    try {
-      const json = await postAiJson<{ polished?: { headline?: string; bio?: string } }>(
-        '/api/ai/polish-copy',
-        {
-          mode: 'bio',
-          tone,
-          payload: {
-            fullName: profile.fullName,
-            headline: profile.headline,
-            bio: profile.bio,
-          },
-        }
-      );
-      onUpdateProfile({
-        headline: json.polished?.headline || profile.headline,
-        bio: json.polished?.bio || profile.bio,
-      });
-    } catch (err) {
-      setAiError(err instanceof Error ? err.message : 'AI polish request failed.');
-    } finally {
-      setPolishing(false);
     }
   };
 
@@ -103,28 +66,18 @@ export const StepIdentity: React.FC<StepIdentityProps> = ({
     <div className="space-y-8">
       {/* Quick Start Options */}
       <section className="rounded-xl border border-slate-200 bg-white p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
-              01. Start &amp; Identity
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Start from a sample, paste a resume for instant AI structuring, or fill in your details manually below.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onOpenAiImport}
-            className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 whitespace-nowrap shrink-0"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            Paste Resume / Notes (AI)
-          </button>
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+            01. Start &amp; Identity
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Start from a sample discipline preset below, import a saved JSON backup from the sidebar, or fill in your details manually.
+          </p>
         </div>
 
         <div className="mt-5 pt-5 border-t border-slate-100">
           <p className="text-xs font-medium text-slate-500 mb-3">
-            Or explore with a discipline sample
+            Explore with a discipline sample
           </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             {SAMPLE_PRESETS.map((preset) => (
@@ -260,48 +213,19 @@ export const StepIdentity: React.FC<StepIdentityProps> = ({
           </div>
         </div>
 
-        {/* Bio + AI Polish */}
+        {/* Bio */}
         <div className="pt-4 border-t border-slate-100">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
-            <label htmlFor="id-bio" className="text-xs font-semibold text-slate-700">
-              Introduction / About Summary
-            </label>
-            <div className="flex items-center gap-2">
-              <select
-                value={tone}
-                onChange={(e) => setTone(e.target.value as typeof tone)}
-                aria-label="AI writing tone"
-                className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 focus:border-blue-600 focus:outline-none"
-              >
-                <option value="editorial">Editorial tone</option>
-                <option value="technical">Technical tone</option>
-                <option value="concise">Ultra-concise</option>
-              </select>
-              <button
-                type="button"
-                onClick={handlePolishBio}
-                disabled={polishing}
-                className="inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100 disabled:opacity-60 whitespace-nowrap"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                {polishing ? 'Polishing...' : 'Polish Intro with AI'}
-              </button>
-            </div>
-          </div>
+          <label htmlFor="id-bio" className="block text-xs font-semibold text-slate-700 mb-2">
+            Introduction / About Summary
+          </label>
           <textarea
             id="id-bio"
             rows={4}
             value={profile.bio}
             onChange={(e) => onUpdateProfile({ bio: e.target.value })}
-            placeholder="Share your background, core strengths, and the type of projects you love tackling..."
+            placeholder="Example: I am a product engineer with 6 years of experience building fast, accessible web applications. I specialize in turning complex workflows into clean interfaces from early concept to launch."
             className="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
           />
-          {aiError && (
-            <p className="mt-2 flex items-center gap-1.5 text-xs text-red-600">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-              {aiError}
-            </p>
-          )}
         </div>
 
         {/* CTA & Resume File */}

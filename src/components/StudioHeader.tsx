@@ -3,7 +3,6 @@ import React from 'react';
 interface StudioHeaderProps {
   mode: 'wizard' | 'preview';
   onGoWizard: () => void;
-  onOpenAiImport: () => void;
   onEnterPreview: () => void;
   onDownloadZip: () => void;
   isExporting: boolean;
@@ -12,7 +11,6 @@ interface StudioHeaderProps {
 export const StudioHeader: React.FC<StudioHeaderProps> = ({
   mode,
   onGoWizard,
-  onOpenAiImport,
   onEnterPreview,
   onDownloadZip,
   isExporting,
@@ -40,13 +38,6 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
             }`}
           >
             Builder Wizard
-          </button>
-          <button
-            type="button"
-            onClick={onOpenAiImport}
-            className="whitespace-nowrap shrink-0 transition-colors hover:text-slate-900"
-          >
-            AI Draft Import
           </button>
           <button
             type="button"

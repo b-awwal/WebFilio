@@ -5,7 +5,6 @@ import {
   ArrowUp,
   ArrowDown,
   Copy,
-  Sparkles,
   Upload,
   Star,
   AlertCircle,
@@ -19,7 +18,6 @@ import {
 } from '../types/portfolio';
 import { createId } from '../data/presets';
 import { processImageUpload } from '../utils/imageHelpers';
-import { postAiJson } from '../utils/aiClient';
 
 interface StepProjectsProps {
   data: PortfolioData;
@@ -58,8 +56,6 @@ export const StepProjects: React.FC<StepProjectsProps> = ({
   const { projects } = data;
   const [selectedId, setSelectedId] = useState<string | null>(projects[0]?.id ?? null);
   const [tagInput, setTagInput] = useState('');
-  const [polishing, setPolishing] = useState(false);
-  const [tone, setTone] = useState<'editorial' | 'technical' | 'concise'>('editorial');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const coverInputRef = useRef<HTMLInputElement>(null);
@@ -134,49 +130,6 @@ export const StepProjects: React.FC<StepProjectsProps> = ({
       });
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gallery upload failed.');
-    }
-  };
-
-  const handlePolishProject = async () => {
-    if (!activeProject) return;
-    if (
-      !activeProject.summary.trim() &&
-      !activeProject.challenge.trim() &&
-      !activeProject.process.trim() &&
-      !activeProject.outcome.trim()
-    ) {
-      setErrorMsg('Enter at least rough notes in Summary, Challenge, or Outcome before polishing with AI.');
-      return;
-    }
-
-    setPolishing(true);
-    setErrorMsg(null);
-    try {
-      const json = await postAiJson<{
-        polished?: { summary?: string; challenge?: string; process?: string; outcome?: string };
-      }>('/api/ai/polish-copy', {
-        mode: 'project',
-        tone,
-        payload: {
-          title: activeProject.title,
-          role: activeProject.role,
-          clientOrContext: activeProject.clientOrContext,
-          summary: activeProject.summary,
-          challenge: activeProject.challenge,
-          process: activeProject.process,
-          outcome: activeProject.outcome,
-        },
-      });
-      updateActive({
-        summary: json.polished?.summary || activeProject.summary,
-        challenge: json.polished?.challenge || activeProject.challenge,
-        process: json.polished?.process || activeProject.process,
-        outcome: json.polished?.outcome || activeProject.outcome,
-      });
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'AI polish request failed.');
-    } finally {
-      setPolishing(false);
     }
   };
 
@@ -396,33 +349,15 @@ export const StepProjects: React.FC<StepProjectsProps> = ({
             </div>
           </div>
 
-          {/* Case Study Narrative + AI Polish */}
+          {/* Case Study Narrative */}
           <div className="pt-4 border-t border-slate-100 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
               <h3 className="text-sm font-semibold text-slate-900">
                 Case Study Storytelling
               </h3>
-              <div className="flex items-center gap-2">
-                <select
-                  value={tone}
-                  onChange={(e) => setTone(e.target.value as typeof tone)}
-                  aria-label="Case study AI tone"
-                  className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 focus:border-blue-600 focus:outline-none"
-                >
-                  <option value="editorial">Editorial tone</option>
-                  <option value="technical">Technical tone</option>
-                  <option value="concise">Executive concise</option>
-                </select>
-                <button
-                  type="button"
-                  onClick={handlePolishProject}
-                  disabled={polishing}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100 disabled:opacity-60 whitespace-nowrap"
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  {polishing ? 'Polishing...' : 'Polish Case Study with AI'}
-                </button>
-              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Walk visitors through the problem you solved, how you approached it, and what changed after launch.
+              </p>
             </div>
 
             <div>
@@ -433,7 +368,7 @@ export const StepProjects: React.FC<StepProjectsProps> = ({
                 rows={2}
                 value={activeProject.summary}
                 onChange={(e) => updateActive({ summary: e.target.value })}
-                placeholder="What did you build or achieve in one clear sentence?"
+                placeholder="Example: Redesigned the multi-currency cashflow dashboard so finance teams reconcile weekly liquidity in half the time."
                 className="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
               />
             </div>
@@ -447,7 +382,7 @@ export const StepProjects: React.FC<StepProjectsProps> = ({
                   rows={4}
                   value={activeProject.challenge}
                   onChange={(e) => updateActive({ challenge: e.target.value })}
-                  placeholder="What problem, constraint, or user friction needed solving?"
+                  placeholder="Example: Users had to export CSVs across three separate tools before every weekly review, causing manual errors."
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs leading-relaxed text-slate-900 focus:border-blue-600 focus:outline-none"
                 />
               </div>
@@ -459,7 +394,7 @@ export const StepProjects: React.FC<StepProjectsProps> = ({
                   rows={4}
                   value={activeProject.process}
                   onChange={(e) => updateActive({ process: e.target.value })}
-                  placeholder="How did you research, architect, or design the solution?"
+                  placeholder="Example: Interviewed 12 analysts, mapped the core workflow into a unified view, and built keyboard shortcuts for fast approvals."
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs leading-relaxed text-slate-900 focus:border-blue-600 focus:outline-none"
                 />
               </div>
@@ -471,7 +406,7 @@ export const StepProjects: React.FC<StepProjectsProps> = ({
                   rows={4}
                   value={activeProject.outcome}
                   onChange={(e) => updateActive({ outcome: e.target.value })}
-                  placeholder="What changed after launch? What measurable result was achieved?"
+                  placeholder="Example: Cut weekly reconciliation time by 54% and raised daily active usage by 41% within one quarter."
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs leading-relaxed text-slate-900 focus:border-blue-600 focus:outline-none"
                 />
               </div>

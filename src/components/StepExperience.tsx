@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Plus, Trash2, Sparkles, AlertCircle } from 'lucide-react';
+import React from 'react';
+import { Plus, Trash2 } from 'lucide-react';
 import {
   ExperienceItem,
   PortfolioData,
@@ -7,7 +7,6 @@ import {
   TestimonialItem,
 } from '../types/portfolio';
 import { createId } from '../data/presets';
-import { postAiJson } from '../utils/aiClient';
 
 interface StepExperienceProps {
   data: PortfolioData;
@@ -26,42 +25,6 @@ export const StepExperience: React.FC<StepExperienceProps> = ({
   onBack,
   onNext,
 }) => {
-  const [polishingId, setPolishingId] = useState<string | null>(null);
-  const [aiError, setAiError] = useState<string | null>(null);
-
-  const handlePolishRole = async (item: ExperienceItem) => {
-    if (!item.description.trim()) {
-      setAiError('Write a brief note about your responsibilities first so AI can polish it.');
-      return;
-    }
-    setPolishingId(item.id);
-    setAiError(null);
-    try {
-      const json = await postAiJson<{ polished?: { description?: string } }>(
-        '/api/ai/polish-copy',
-        {
-          mode: 'experience',
-          tone: 'editorial',
-          payload: {
-            role: item.role,
-            organization: item.organization,
-            description: item.description,
-          },
-        }
-      );
-      onUpdateExperience(
-        data.experience.map((e) =>
-          e.id === item.id
-            ? { ...e, description: json.polished?.description || e.description }
-            : e
-        )
-      );
-    } catch (err) {
-      setAiError(err instanceof Error ? err.message : 'AI request failed.');
-    } finally {
-      setPolishingId(null);
-    }
-  };
 
   return (
     <div className="space-y-8">
@@ -146,40 +109,21 @@ export const StepExperience: React.FC<StepExperienceProps> = ({
                     </button>
                   </div>
                 </div>
-                <div className="flex flex-col gap-2">
-                  <textarea
-                    rows={2}
-                    value={exp.description}
-                    onChange={(e) =>
-                      onUpdateExperience(
-                        data.experience.map((x) =>
-                          x.id === exp.id ? { ...x, description: e.target.value } : x
-                        )
+                <textarea
+                  rows={2}
+                  value={exp.description}
+                  onChange={(e) =>
+                    onUpdateExperience(
+                      data.experience.map((x) =>
+                        x.id === exp.id ? { ...x, description: e.target.value } : x
                       )
-                    }
-                    placeholder="Summarize key scope, shipped initiatives, or leadership impact..."
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
-                  />
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => handlePolishRole(exp)}
-                      disabled={polishingId === exp.id}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 disabled:opacity-50"
-                    >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      {polishingId === exp.id ? 'Polishing...' : 'Polish Description with AI'}
-                    </button>
-                  </div>
-                </div>
+                    )
+                  }
+                  placeholder="Example: Led architecture and delivery of the core web platform, improving reliability and team velocity."
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                />
               </div>
             ))}
-          </div>
-        )}
-        {aiError && (
-          <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{aiError}</span>
           </div>
         )}
       </section>

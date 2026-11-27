@@ -22,7 +22,6 @@ import { StepExperience } from './components/StepExperience';
 import { StepSocials } from './components/StepSocials';
 import { StepReview } from './components/StepReview';
 import { PreviewStudio } from './components/PreviewStudio';
-import { AiImportModal } from './components/AiImportModal';
 
 const STORAGE_KEY = 'webfolio_draft_v1';
 
@@ -45,7 +44,6 @@ export default function App() {
   const [data, setData] = useState<PortfolioData>(loadInitialPortfolio);
   const [mode, setMode] = useState<'wizard' | 'preview'>('wizard');
   const [currentStep, setCurrentStep] = useState<WizardStepId>('identity');
-  const [aiModalOpen, setAiModalOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -128,43 +126,6 @@ export default function App() {
     }
   };
 
-  const handleApplyAiDraft = (incoming: Partial<PortfolioData>, applyMode: 'replace' | 'merge') => {
-    setData((prev) => {
-      if (applyMode === 'merge') {
-        return {
-          ...prev,
-          profile: {
-            ...prev.profile,
-            fullName: prev.profile.fullName || incoming.profile?.fullName || '',
-            headline: prev.profile.headline || incoming.profile?.headline || '',
-            location: prev.profile.location || incoming.profile?.location || '',
-            availability: prev.profile.availability || incoming.profile?.availability || '',
-            bio: prev.profile.bio || incoming.profile?.bio || '',
-            email: prev.profile.email || incoming.profile?.email || '',
-          },
-          projects: [...prev.projects, ...(incoming.projects ?? [])],
-          experience: [...prev.experience, ...(incoming.experience ?? [])],
-          skillGroups: [...prev.skillGroups, ...(incoming.skillGroups ?? [])],
-          socialLinks: [...prev.socialLinks, ...(incoming.socialLinks ?? [])],
-        };
-      }
-      return {
-        ...prev,
-        profile: {
-          ...prev.profile,
-          ...(incoming.profile ?? {}),
-          headshot: prev.profile.headshot,
-          resumeFile: prev.profile.resumeFile,
-        },
-        projects: incoming.projects ?? prev.projects,
-        experience: incoming.experience ?? prev.experience,
-        skillGroups: incoming.skillGroups ?? prev.skillGroups,
-        socialLinks: incoming.socialLinks ?? prev.socialLinks,
-      };
-    });
-    showToast('success', 'AI portfolio draft applied! Review and customize any step.');
-  };
-
   const handleDownloadZip = async () => {
     setIsExporting(true);
     try {
@@ -188,7 +149,6 @@ export default function App() {
       <StudioHeader
         mode={mode}
         onGoWizard={() => setMode('wizard')}
-        onOpenAiImport={() => setAiModalOpen(true)}
         onEnterPreview={() => {
           setMode('preview');
           window.scrollTo({ top: 0 });
@@ -240,7 +200,6 @@ export default function App() {
                   data={data}
                   onUpdateProfile={updateProfile}
                   onLoadPreset={handleLoadPreset}
-                  onOpenAiImport={() => setAiModalOpen(true)}
                   onNext={() => goToStep('theme')}
                 />
               )}
@@ -293,12 +252,6 @@ export default function App() {
           </div>
         </main>
       )}
-
-      <AiImportModal
-        isOpen={aiModalOpen}
-        onClose={() => setAiModalOpen(false)}
-        onApplyDraft={handleApplyAiDraft}
-      />
 
       {toast && (
         <div
