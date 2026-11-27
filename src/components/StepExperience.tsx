@@ -7,6 +7,7 @@ import {
   TestimonialItem,
 } from '../types/portfolio';
 import { createId } from '../data/presets';
+import { postAiJson } from '../utils/aiClient';
 
 interface StepExperienceProps {
   data: PortfolioData;
@@ -36,10 +37,9 @@ export const StepExperience: React.FC<StepExperienceProps> = ({
     setPolishingId(item.id);
     setAiError(null);
     try {
-      const res = await fetch('/api/ai/polish-copy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const json = await postAiJson<{ polished?: { description?: string } }>(
+        '/api/ai/polish-copy',
+        {
           mode: 'experience',
           tone: 'editorial',
           payload: {
@@ -47,10 +47,8 @@ export const StepExperience: React.FC<StepExperienceProps> = ({
             organization: item.organization,
             description: item.description,
           },
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to polish role.');
+        }
+      );
       onUpdateExperience(
         data.experience.map((e) =>
           e.id === item.id

@@ -39,6 +39,36 @@ function mapAiError(error: unknown): { status: number; message: string } {
   return { status: 500, message: raw || 'AI processing failed. Please try again.' };
 }
 
+function safeParseModelJson<T>(raw: string | undefined): T {
+  const cleaned = (raw ?? '{}')
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  return JSON.parse(cleaned || '{}') as T;
+}
+
+async function generateWithRetry(
+  ai: GoogleGenAI,
+  params: Parameters<GoogleGenAI['models']['generateContent']>[0]
+) {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return await ai.models.generateContent(params);
+    } catch (err) {
+      lastError = err;
+      const msg = err instanceof Error ? err.message : String(err);
+      const isTransient = msg.includes('429') || msg.includes('503') || msg.includes('RESOURCE_EXHAUSTED');
+      if (!isTransient || attempt === 1) {
+        throw err;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 600 * (attempt + 1)));
+    }
+  }
+  throw lastError;
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '4mb' }));
@@ -60,7 +90,7 @@ async function startServer() {
       }
 
       const ai = getAiClient();
-      const response = await ai.models.generateContent({
+      const response = await generateWithRetry(ai, {
         model: 'gemini-4-hydrogen',
         contents: `Extract and structure a professional web portfolio draft from the following resume, bio, or project notes. Preserve real facts, projects, metrics, roles, tools, and links without inventing fake employers or exaggerated stats. If a narrative section like challenge/process/outcome is sparse, synthesize clear, honest professional framing directly grounded in the provided notes.\n\n---\n${rawText.trim()}\n---`,
         config: {
@@ -163,7 +193,7 @@ async function startServer() {
         },
       });
 
-      const parsed = JSON.parse((response.text ?? '{}').trim());
+      const parsed = safeParseModelJson<Record<string, unknown>>(response.text);
       res.json({ draft: parsed });
     } catch (error) {
       const { status, message } = mapAiError(error);
@@ -196,7 +226,7 @@ async function startServer() {
       const ai = getAiClient();
 
       if (mode === 'bio') {
-        const response = await ai.models.generateContent({
+        const response = await generateWithRetry(ai, {
           model: 'gemini-4-hydrogen',
           contents: `Polish this portfolio profile introduction.\n\nName: ${String(payload.fullName ?? '')}\nHeadline: ${String(payload.headline ?? '')}\nDraft Bio: ${String(payload.bio ?? '')}`,
           config: {
@@ -211,13 +241,13 @@ async function startServer() {
             },
           },
         });
-        const result = JSON.parse((response.text ?? '{}').trim());
+        const result = safeParseModelJson<Record<string, unknown>>(response.text);
         res.json({ polished: result });
         return;
       }
 
       if (mode === 'project') {
-        const response = await ai.models.generateContent({
+        const response = await generateWithRetry(ai, {
           model: 'gemini-4-hydrogen',
           contents: `Polish this portfolio project case study.\n\nTitle: ${String(payload.title ?? '')}\nRole: ${String(payload.role ?? '')}\nContext: ${String(payload.clientOrContext ?? '')}\nSummary: ${String(payload.summary ?? '')}\nChallenge: ${String(payload.challenge ?? '')}\nProcess: ${String(payload.process ?? '')}\nOutcome: ${String(payload.outcome ?? '')}`,
           config: {
@@ -234,13 +264,13 @@ async function startServer() {
             },
           },
         });
-        const result = JSON.parse((response.text ?? '{}').trim());
+        const result = safeParseModelJson<Record<string, unknown>>(response.text);
         res.json({ polished: result });
         return;
       }
 
       if (mode === 'experience') {
-        const response = await ai.models.generateContent({
+        const response = await generateWithRetry(ai, {
           model: 'gemini-4-hydrogen',
           contents: `Polish this work experience description.\n\nRole: ${String(payload.role ?? '')}\nOrganization: ${String(payload.organization ?? '')}\nDescription: ${String(payload.description ?? '')}`,
           config: {
@@ -254,7 +284,7 @@ async function startServer() {
             },
           },
         });
-        const result = JSON.parse((response.text ?? '{}').trim());
+        const result = safeParseModelJson<Record<string, unknown>>(response.text);
         res.json({ polished: result });
         return;
       }
@@ -264,6 +294,10 @@ async function startServer() {
       const { status, message } = mapAiError(error);
       res.status(status).json({ error: message });
     }
+  });
+
+  app.all('/api/*', (_req, res) => {
+    res.status(404).json({ error: 'API route not found.' });
   });
 
   if (process.env.NODE_ENV !== 'production') {

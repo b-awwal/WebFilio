@@ -3,6 +3,7 @@ import { Sparkles, Upload, Trash2, Plus, FileCheck2, AlertCircle } from 'lucide-
 import { PortfolioData, PortfolioProfile } from '../types/portfolio';
 import { SAMPLE_PRESETS, createId } from '../data/presets';
 import { processDocumentUpload, processImageUpload } from '../utils/imageHelpers';
+import { postAiJson } from '../utils/aiClient';
 
 interface StepIdentityProps {
   data: PortfolioData;
@@ -56,10 +57,9 @@ export const StepIdentity: React.FC<StepIdentityProps> = ({
     setPolishing(true);
     setAiError(null);
     try {
-      const res = await fetch('/api/ai/polish-copy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const json = await postAiJson<{ polished?: { headline?: string; bio?: string } }>(
+        '/api/ai/polish-copy',
+        {
           mode: 'bio',
           tone,
           payload: {
@@ -67,10 +67,8 @@ export const StepIdentity: React.FC<StepIdentityProps> = ({
             headline: profile.headline,
             bio: profile.bio,
           },
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Could not polish intro copy.');
+        }
+      );
       onUpdateProfile({
         headline: json.polished?.headline || profile.headline,
         bio: json.polished?.bio || profile.bio,

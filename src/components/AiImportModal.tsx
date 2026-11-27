@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { X, Sparkles, FileText, AlertCircle } from 'lucide-react';
 import { PortfolioData } from '../types/portfolio';
 import { createId } from '../data/presets';
+import { postAiJson } from '../utils/aiClient';
 
 interface AiImportModalProps {
   isOpen: boolean;
@@ -40,17 +41,11 @@ export const AiImportModal: React.FC<AiImportModalProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/ai/parse-resume', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rawText }),
+      const json = await postAiJson<{ draft?: Record<string, unknown> }>('/api/ai/parse-resume', {
+        rawText,
       });
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json.error || 'Failed to structure portfolio draft.');
-      }
 
-      const d = json.draft || {};
+      const d = (json.draft || {}) as Record<string, any>;
       const parsedProjects = Array.isArray(d.projects)
         ? d.projects.map((p: Record<string, unknown>, idx: number) => ({
             id: createId('proj'),

@@ -19,6 +19,7 @@ import {
 } from '../types/portfolio';
 import { createId } from '../data/presets';
 import { processImageUpload } from '../utils/imageHelpers';
+import { postAiJson } from '../utils/aiClient';
 
 interface StepProjectsProps {
   data: PortfolioData;
@@ -151,25 +152,21 @@ export const StepProjects: React.FC<StepProjectsProps> = ({
     setPolishing(true);
     setErrorMsg(null);
     try {
-      const res = await fetch('/api/ai/polish-copy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mode: 'project',
-          tone,
-          payload: {
-            title: activeProject.title,
-            role: activeProject.role,
-            clientOrContext: activeProject.clientOrContext,
-            summary: activeProject.summary,
-            challenge: activeProject.challenge,
-            process: activeProject.process,
-            outcome: activeProject.outcome,
-          },
-        }),
+      const json = await postAiJson<{
+        polished?: { summary?: string; challenge?: string; process?: string; outcome?: string };
+      }>('/api/ai/polish-copy', {
+        mode: 'project',
+        tone,
+        payload: {
+          title: activeProject.title,
+          role: activeProject.role,
+          clientOrContext: activeProject.clientOrContext,
+          summary: activeProject.summary,
+          challenge: activeProject.challenge,
+          process: activeProject.process,
+          outcome: activeProject.outcome,
+        },
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'AI polish failed.');
       updateActive({
         summary: json.polished?.summary || activeProject.summary,
         challenge: json.polished?.challenge || activeProject.challenge,
