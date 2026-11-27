@@ -27,6 +27,7 @@ function getAiClient(): GoogleGenAI {
 
 function mapAiError(error: unknown): { status: number; message: string } {
   const raw = error instanceof Error ? error.message : String(error);
+  console.error('[WebFolio AI Error]', raw);
   if (raw.includes('GEMINI_API_KEY is not configured')) {
     return { status: 400, message: raw };
   }
@@ -34,7 +35,7 @@ function mapAiError(error: unknown): { status: number; message: string } {
     return { status: 403, message: 'Gemini API key is invalid or unauthorized. Please check Settings > Secrets.' };
   }
   if (raw.includes('429') || raw.includes('RESOURCE_EXHAUSTED')) {
-    return { status: 429, message: 'AI quota exceeded temporarily. Please try again in a moment.' };
+    return { status: 429, message: 'AI quota exceeded temporarily. Please check your API key quota in Settings > Secrets or try again shortly.' };
   }
   return { status: 500, message: raw || 'AI processing failed. Please try again.' };
 }
